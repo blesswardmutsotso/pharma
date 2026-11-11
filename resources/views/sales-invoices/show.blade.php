@@ -90,7 +90,7 @@
         <div class="card-title">Credit Notes</div>
         <div class="table-responsive mb-3">
             <table class="table">
-                <thead><tr><th>Credit Note Number</th><th>Type</th><th class="text-end">Amount</th><th>Reason</th></tr></thead>
+                <thead><tr><th>Credit Note Number</th><th>Type</th><th class="text-end">Amount</th><th>Reason</th><th></th></tr></thead>
                 <tbody>
                     @forelse ($salesInvoice->creditNotes as $creditNote)
                         <tr>
@@ -104,11 +104,12 @@
                             </td>
                             <td class="text-end">{{ number_format($creditNote->amount, 2) }}</td>
                             <td>{{ $creditNote->reason }}</td>
+                            <td><a class="btn-action" href="{{ route('credit-notes.pdf', $creditNote) }}" target="_blank" title="Print"><i class="bi bi-printer"></i> Print</a></td>
                         </tr>
                         @if ($creditNote->isGoodsReturn())
                             @foreach ($creditNote->items as $line)
                                 <tr class="text-muted" style="font-size:.78rem;">
-                                    <td colspan="4">
+                                    <td colspan="5">
                                         <i class="bi bi-arrow-return-right me-1"></i>{{ $line->product_code }} — {{ $line->product_description }}:
                                         {{ $line->qty }} units
                                         @if ($line->stockBatch)
@@ -120,7 +121,7 @@
                             @endforeach
                         @endif
                     @empty
-                        <tr><td colspan="4" class="text-center text-muted py-3">No credit notes issued.</td></tr>
+                        <tr><td colspan="5" class="text-center text-muted py-3">No credit notes issued.</td></tr>
                     @endforelse
                 </tbody>
             </table>

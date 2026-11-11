@@ -141,6 +141,43 @@ class SalesReturnAndCreditNoteTest extends TestCase
         ]);
     }
 
+    public function test_goods_return_credit_note_can_be_printed(): void
+    {
+        $this->actingAsAdmin();
+        $so = $this->createDispatchedSalesOrder('RET-PDF-1', qty: 10, unitPrice: 5.00, buyingPrice: 2.00, taxPercentage: 15.0);
+        $invoice = $so->invoice;
+        $invoiceItem = $invoice->items()->firstOrFail();
+
+        $this->post("/sales-invoices/{$invoice->id}/returns", [
+            'lines' => [['sales_invoice_item_id' => $invoiceItem->id, 'qty' => 4]],
+            'reason' => 'Damaged on arrival',
+        ]);
+
+        $creditNote = SalesCreditNote::where('sales_invoice_id', $invoice->id)->firstOrFail();
+
+        $this->get("/credit-notes/{$creditNote->id}/pdf")
+            ->assertOk()
+            ->assertHeader('content-type', 'application/pdf');
+    }
+
+    public function test_manual_adjustment_credit_note_can_be_printed(): void
+    {
+        $this->actingAsAdmin();
+        $so = $this->createDispatchedSalesOrder('ADJ-PDF-1');
+        $invoice = $so->invoice;
+
+        $this->post("/sales-invoices/{$invoice->id}/credit-notes", [
+            'amount' => 10,
+            'reason' => 'Goodwill discount',
+        ]);
+
+        $creditNote = SalesCreditNote::where('sales_invoice_id', $invoice->id)->firstOrFail();
+
+        $this->get("/credit-notes/{$creditNote->id}/pdf")
+            ->assertOk()
+            ->assertHeader('content-type', 'application/pdf');
+    }
+
     public function test_over_return_is_rejected(): void
     {
         $this->actingAsAdmin();

@@ -70,4 +70,17 @@ class SalesCreditNoteController extends Controller implements HasMiddleware
 
         return back()->with('success', "Return recorded — {$creditNote->credit_note_number} issued for " . number_format($creditNote->amount, 2) . " {$salesInvoice->currency()}. Goods are quarantined pending inspection.");
     }
+
+    public function pdf(Request $request, SalesCreditNote $creditNote)
+    {
+        $creditNote->load(['salesInvoice.client', 'items.stockBatch', 'createdBy']);
+
+        $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('pdf.credit-note', [
+            'creditNote' => $creditNote,
+        ])->setPaper('a4', 'landscape');
+
+        $filename = "{$creditNote->credit_note_number}.pdf";
+
+        return $request->boolean('download') ? $pdf->download($filename) : $pdf->stream($filename);
+    }
 }

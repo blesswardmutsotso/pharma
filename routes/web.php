@@ -152,6 +152,7 @@ Route::middleware(['auth', 'verified', 'password.fresh'])->group(function () {
     Route::get('/sales-invoices/{salesInvoice}/pdf', [SalesInvoiceController::class, 'pdf'])->name('sales-invoices.pdf');
     Route::post('/sales-invoices/{salesInvoice}/credit-notes', [SalesCreditNoteController::class, 'store'])->name('sales-invoices.credit-notes.store');
     Route::post('/sales-invoices/{salesInvoice}/returns', [SalesCreditNoteController::class, 'storeReturn'])->name('sales-invoices.returns.store');
+    Route::get('/credit-notes/{creditNote}/pdf', [SalesCreditNoteController::class, 'pdf'])->name('credit-notes.pdf');
     Route::post('/clients/{client}/payments', [SalesPaymentController::class, 'store'])->name('clients.payments.store');
     Route::get('/clients/{client}/statement', [CustomerStatementController::class, 'show'])->name('clients.statement');
 
