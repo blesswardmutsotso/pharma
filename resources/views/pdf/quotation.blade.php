@@ -91,6 +91,13 @@
     </tfoot>
 </table>
 
+@if ($quotation->notes)
+    <div style="margin-top:15px;font-size:11px;">
+        <div class="label" style="color:#6c757d;font-size:9px;text-transform:uppercase;">Notes</div>
+        <div style="white-space:pre-wrap;">{{ $quotation->notes }}</div>
+    </div>
+@endif
+
 @include('pdf.partials.banking-details')
 
 <p style="margin-top:20px;font-size:10px;color:#6c757d;">This quotation is valid until the date shown above. Prices are subject to stock availability at time of order confirmation.</p>
