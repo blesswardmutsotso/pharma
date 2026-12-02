@@ -37,6 +37,20 @@
             <input type="text" name="batch_number" value="{{ $filters['batch_number'] ?? '' }}" class="form-control" style="width:220px;" placeholder="e.g. BATCH-2026-001" required>
             <button type="submit" class="btn btn-success"><i class="bi bi-search me-1"></i>Find Recipients</button>
         </form>
+    @elseif ($slug === 'supplier-statement')
+        <form method="GET" class="filter-bar">
+            <label style="font-size:.82rem;">Supplier:</label>
+            <select name="supplier_id" class="form-select" style="width:280px;" required>
+                <option value="">Select a supplier…</option>
+                @foreach ($suppliers ?? [] as $supplier)
+                    <option value="{{ $supplier->id }}" @selected((string) ($filters['supplier_id'] ?? '') === (string) $supplier->id)>{{ $supplier->name }}</option>
+                @endforeach
+            </select>
+            <button type="submit" class="btn btn-success"><i class="bi bi-search me-1"></i>View Statement</button>
+        </form>
+        @if (empty($filters['supplier_id']))
+            <div class="form-text mb-3">Select a supplier to see their purchase history. Note: this system doesn't track payments made to suppliers, so the running total is cumulative value received, not an outstanding balance.</div>
+        @endif
     @endif
 
     <div class="table-card">

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\ExchangeRate;
+use App\Models\GoodsReceivedNote;
 use App\Models\PurchaseOrder;
 use App\Models\PurchaseOrderItem;
 use App\Models\SalesCreditNote;
@@ -39,6 +40,7 @@ class ReportController extends Controller implements HasMiddleware
             ['slug' => 'sales-order-status',  'name' => 'Sales Order Status Report', 'icon' => 'bi-cart-check',         'desc' => 'Every sales order, its value, and pipeline status.'],
             ['slug' => 'purchase-order-report', 'name' => 'Purchase Order Report',   'icon' => 'bi-file-earmark-text', 'desc' => 'Every purchase order, ordered vs received quantities.'],
             ['slug' => 'supplier-performance', 'name' => 'Supplier Performance Report', 'icon' => 'bi-truck',           'desc' => 'Fill rate and discrepancy rate by supplier.'],
+            ['slug' => 'supplier-statement',   'name' => 'Supplier Statement',         'icon' => 'bi-journal-text',    'desc' => 'Purchase history (GRNs received) and cumulative value, by supplier.'],
             ['slug' => 'debtors-ageing',       'name' => 'Debtors Ageing Report',     'icon' => 'bi-calendar-week',     'desc' => 'Outstanding balances by client and ageing bucket.'],
             ['slug' => 'revenue-report',       'name' => 'Revenue Report',           'icon' => 'bi-bar-chart-line',    'desc' => 'Invoiced vs credited revenue by month.'],
             ['slug' => 'batch-traceability',   'name' => 'Batch Traceability Report', 'icon' => 'bi-upc-scan',          'desc' => 'Full batch history: received, allocated, dispatched.'],
@@ -64,6 +66,7 @@ class ReportController extends Controller implements HasMiddleware
             'sales-order-status' => 'salesOrderStatus',
             'purchase-order-report' => 'purchaseOrderReport',
             'supplier-performance' => 'supplierPerformance',
+            'supplier-statement' => 'supplierStatement',
             'debtors-ageing' => 'debtorsAgeing',
             'revenue-report' => 'revenueReport',
             'batch-traceability' => 'batchTraceability',
@@ -248,6 +251,52 @@ class ReportController extends Controller implements HasMiddleware
         ], $rows);
     }
 
+    /**
+     * Purchase history for one supplier — every GRN received from them, with
+     * a running total. There's no accounts-payable tracking in this system
+     * (no record of payments made to suppliers), so this is a transaction
+     * history, not a true balance-due statement: the running total is
+     * cumulative value received, not an outstanding balance.
+     */
+    public function supplierStatement(Request $request)
+    {
+        $supplierId = $request->input('supplier_id');
+        $supplier = $supplierId ? Supplier::find($supplierId) : null;
+
+        $rows = collect();
+
+        if ($supplier) {
+            $running = 0.0;
+            $rows = GoodsReceivedNote::with(['items', 'purchaseOrder'])
+                ->where('supplier_id', $supplier->id)
+                ->orderBy('received_date')
+                ->get()
+                ->map(function (GoodsReceivedNote $grn) use (&$running) {
+                    // Converted to USD-equivalent so the running total doesn't mix
+                    // USD and ZWG GRNs (see ExchangeRate) — the per-row value stays
+                    // in the GRN's own currency for an accurate per-document figure.
+                    $running += ExchangeRate::toUsd($grn->grandTotal(), $grn->currency());
+
+                    return [
+                        'date' => $grn->received_date?->format('Y-m-d'),
+                        'grn' => $grn->grn_number,
+                        'po' => $grn->purchaseOrder?->po_number ?? '—',
+                        'status' => ucfirst($grn->status),
+                        'currency' => $grn->currency(),
+                        'value' => number_format($grn->grandTotal(), 2),
+                        'running_total_usd' => number_format($running, 2),
+                    ];
+                });
+        }
+
+        $title = $supplier ? "Supplier Statement — {$supplier->name}" : 'Supplier Statement';
+
+        return $this->renderReport($request, 'supplier-statement', $title, [
+            'date' => 'Received Date', 'grn' => 'GRN Number', 'po' => 'PO Number', 'status' => 'Status',
+            'currency' => 'Currency', 'value' => 'Value', 'running_total_usd' => 'Cumulative Value Received (USD)',
+        ], $rows, ['supplier_id' => $supplierId], ['suppliers' => Supplier::orderBy('name')->get()]);
+    }
+
     public function debtorsAgeing(Request $request)
     {
         $invoices = SalesInvoice::with('client')->whereIn('status', [
@@ -373,13 +422,13 @@ class ReportController extends Controller implements HasMiddleware
         ], $rows, ['batch_number' => $batchNumber]);
     }
 
-    private function renderReport(Request $request, string $slug, string $title, array $columns, $rows, array $filters = [])
+    private function renderReport(Request $request, string $slug, string $title, array $columns, $rows, array $filters = [], array $extra = [])
     {
         if ($request->boolean('export')) {
             return $this->streamCsv($slug, $columns, $rows);
         }
 
-        return view('reports.show', compact('slug', 'title', 'columns', 'rows', 'filters'));
+        return view('reports.show', array_merge(compact('slug', 'title', 'columns', 'rows', 'filters'), $extra));
     }
 
     private function streamCsv(string $slug, array $columns, $rows)
